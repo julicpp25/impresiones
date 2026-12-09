@@ -26,7 +26,10 @@ import {
   Sparkles,
   BarChart2,
   HelpCircle,
-  Server
+  Server,
+  Copy,
+  Download,
+  Laptop
 } from "lucide-react";
 
 interface PrintJob {
@@ -69,12 +72,29 @@ interface PrinterDevice {
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<"dashboard" | "architecture" | "simulator" | "users" | "config">("dashboard");
+  const [activeTab, setActiveTab] = useState<"dashboard" | "architecture" | "simulator" | "users" | "config" | "windowsGuide">("dashboard");
   const [jobs, setJobs] = useState<PrintJob[]>([]);
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [printers, setPrinters] = useState<PrinterDevice[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [copiedSnippet, setCopiedSnippet] = useState<string | null>(null);
+
+  const copyToClipboard = (text: string, id: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedSnippet(id);
+    setTimeout(() => setCopiedSnippet(null), 2500);
+  };
+
+  const downloadFile = (filename: string, content: string) => {
+    const element = document.createElement("a");
+    const file = new Blob([content], { type: "text/plain" });
+    element.href = URL.createObjectURL(file);
+    element.download = filename;
+    document.body.appendChild(element);
+    element.click();
+    document.body.removeChild(element);
+  };
 
   // Simulator state
   const [simFileName, setSimFileName] = useState("Reporte_Financiero_Anual.pdf");
@@ -296,6 +316,18 @@ export default function App() {
           >
             <Settings className="w-4 h-4" />
             <span>Configuración Epson & Costos</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab("windowsGuide")}
+            className={`flex items-center space-x-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+              activeTab === "windowsGuide"
+                ? "bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 shadow-sm"
+                : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/50"
+            }`}
+          >
+            <Laptop className="w-4 h-4" />
+            <span>Guía de Uso en Windows (C#)</span>
           </button>
         </div>
       </header>
@@ -927,6 +959,382 @@ public class EpsonPrintMonitorService
                     </div>
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* TAB 6: WINDOWS DEPLOYMENT GUIDE */}
+            {activeTab === "windowsGuide" && (
+              <div className="space-y-6">
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
+                  <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-4">
+                    <div className="flex items-center space-x-3">
+                      <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400">
+                        <Laptop className="w-6 h-6" />
+                      </div>
+                      <div>
+                        <h2 className="text-xl font-bold text-white">Guía de Uso e Instalación en Windows 10/11</h2>
+                        <p className="text-xs text-slate-400">Cómo compilar, ejecutar y conectar el Agente C# con tu impresora Epson USB física.</p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center space-x-2">
+                      <button
+                        onClick={() => {
+                          const csCode = `using System;
+using System.IO;
+using System.Net.Http;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Printing;
+using Newtonsoft.Json;
+
+namespace EpsonPrintAgent
+{
+    class Program
+    {
+        // URL de tu servidor backend de auditoría Gemini
+        private static readonly string BackendApiUrl = "http://localhost:3000/api/analyze-print";
+        private static readonly HttpClient httpClient = new HttpClient();
+
+        static void Main(string[] args)
+        {
+            Console.Title = "PrintGuard C# - Agente de Impresión Epson USB";
+            Console.ForegroundColor = ConsoleColor.Cyan;
+            Console.WriteLine("==============================================================");
+            Console.WriteLine("   PRINTGUARD C# - SERVICIO DE AUDITORIA EPSON USB (WINDOWS)  ");
+            Console.WriteLine("==============================================================");
+            Console.ResetColor();
+
+            string windowsUser = $"{Environment.UserDomainName}\\\\{Environment.UserName}";
+            Console.WriteLine($"[INFO] Usuario Windows Detectado: {windowsUser}");
+            Console.WriteLine($"[INFO] Conectando con servidor: {BackendApiUrl}");
+            Console.WriteLine("[INFO] Iniciando monitoreo de colas de impresion Epson USB...\\n");
+
+            // Bucle de monitoreo continuo
+            while (true)
+            {
+                try
+                {
+                    CheckUsbPrintQueues(windowsUser);
+                }
+                catch (Exception ex)
+                {
+                    Console.ForegroundColor = ConsoleColor.Red;
+                    Console.WriteLine($"[ERROR] Falla al consultar cola de impresion: {ex.Message}");
+                    Console.ResetColor();
+                }
+
+                Thread.Sleep(2000); // Polling cada 2 segundos
+            }
+        }
+
+        private static void CheckUsbPrintQueues(string defaultUser)
+        {
+            var server = new LocalPrintServer();
+            var queues = server.GetPrintQueues(new[] { EnumeratedPrintQueueTypes.Local });
+
+            foreach (var queue in queues)
+            {
+                // Filtra impresoras Epson conectadas a USB o coincidentes en nombre
+                if (queue.Name.ToLower().Contains("epson") || queue.QueuePort.Name.StartsWith("USB", StringComparison.OrdinalIgnoreCase))
+                {
+                    queue.Refresh();
+                    var jobs = queue.GetPrintJobInfoCollection();
+
+                    foreach (var job in jobs)
+                    {
+                        if (job.IsPaused || job.IsCompleted || job.IsDeleting) continue;
+
+                        string actualUser = !string.IsNullOrWhiteSpace(job.Submitter) ? job.Submitter : defaultUser;
+                        string docName = job.Name ?? "Documento_Sin_Nombre";
+                        int pages = job.NumberOfPages;
+
+                        Console.ForegroundColor = ConsoleColor.Yellow;
+                        Console.WriteLine($"\\n[CAPTURA] Nuevo trabajo detectado:");
+                        Console.WriteLine($"  - Impresora: {queue.Name} (Puerto: {queue.QueuePort.Name})");
+                        Console.WriteLine($"  - Usuario Windows: {actualUser}");
+                        Console.WriteLine($"  - Archivo: {docName}");
+                        Console.WriteLine($"  - Paginas estimadas por Spooler: {pages}");
+                        Console.ResetColor();
+
+                        // Pausa breve para auditoria si se desea control previo
+                        // job.Pause();
+
+                        // Envio al backend con Gemini
+                        SendJobToAuditApi(actualUser, queue.Name, docName, pages);
+                    }
+                }
+            }
+        }
+
+        private static void SendJobToAuditApi(string user, string printer, string docName, int pages)
+        {
+            Task.Run(async () =>
+            {
+                try
+                {
+                    var payload = new
+                    {
+                        fileName = docName,
+                        fileType = Path.GetExtension(docName).TrimStart('.').ToUpper(),
+                        windowsUser = user,
+                        printerName = printer,
+                        fileContent = $"Documento enviado a imprimir por {user} a la cola {printer}. Paginas registradas: {pages}."
+                    };
+
+                    string json = JsonConvert.SerializeObject(payload);
+                    var content = new StringContent(json, Encoding.UTF8, "application/json");
+
+                    var response = await httpClient.PostAsync(BackendApiUrl, content);
+                    string respString = await response.Content.ReadAsStringAsync();
+
+                    if (response.IsSuccessStatusCode)
+                    {
+                        Console.ForegroundColor = ConsoleColor.Green;
+                        Console.WriteLine($"[OK] Impresion auditada con exito por Gemini IA y costo registrado en BD.");
+                        Console.ResetColor();
+                    }
+                    else
+                    {
+                        Console.ForegroundColor = ConsoleColor.Red;
+                        Console.WriteLine($"[AVISO] Respuesta del servidor: {respString}");
+                        Console.ResetColor();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.ForegroundColor = ConsoleColor.DarkRed;
+                    Console.WriteLine($"[ERROR API] No se pudo enviar al servidor: {ex.Message}");
+                    Console.ResetColor();
+                }
+            });
+        }
+    }
+}`;
+                          downloadFile("Program.cs", csCode);
+                        }}
+                        className="inline-flex items-center space-x-2 bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-2 rounded-xl text-xs font-medium border border-slate-700 transition-colors"
+                      >
+                        <Download className="w-4 h-4 text-cyan-400" />
+                        <span>Descargar Program.cs</span>
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          const csprojContent = `<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="System.Printing" Version="8.0.0" />
+    <PackageReference Include="UglyToad.PdfPig" Version="0.1.9" />
+  </ItemGroup>
+
+</Project>`;
+                          downloadFile("EpsonPrintAgent.csproj", csprojContent);
+                        }}
+                        className="inline-flex items-center space-x-2 bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-2 rounded-xl text-xs font-medium border border-slate-700 transition-colors"
+                      >
+                        <Download className="w-4 h-4 text-emerald-400" />
+                        <span>Descargar EpsonPrintAgent.csproj</span>
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          const batScript = `@echo off
+echo ========================================================
+echo   INICIANDO INSTALACION DEL AGENTE EPSON PRINTGUARD
+echo ========================================================
+echo.
+dotnet --version >nul 2>&1
+if %errorlevel% neq 0 (
+    echo [ERROR] No se detecto el SDK de .NET 8. Por favor instala .NET 8 SDK desde https://dotnet.microsoft.com/download
+    pause
+    exit /b
+)
+
+echo [1/3] Restaurando paquetes NuGet (System.Printing, Newtonsoft.Json)...
+dotnet restore
+
+echo [2/3] Compilando agente en modo Release...
+dotnet build -c Release
+
+echo [3/3] Ejecutando agente en segundo plano...
+start "EpsonPrintAgent" bin\\Release\\net8.0-windows\\EpsonPrintAgent.exe
+echo [LISTO] Agente ejecutandose y monitoreando impresoras Epson USB.
+pause
+`;
+                          downloadFile("iniciar_agente.bat", batScript);
+                        }}
+                        className="inline-flex items-center space-x-2 bg-cyan-600 hover:bg-cyan-500 text-white px-3 py-2 rounded-xl text-xs font-medium shadow-md shadow-cyan-500/20 transition-colors"
+                      >
+                        <Download className="w-4 h-4" />
+                        <span>Descargar Script .BAT</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-6">
+                    <div className="bg-slate-950/70 border border-slate-800 p-4 rounded-xl">
+                      <span className="text-xs font-bold text-cyan-400 uppercase tracking-wider block mb-1">Paso 1</span>
+                      <h4 className="font-semibold text-white text-sm mb-1">Prerrequisitos Windows</h4>
+                      <p className="text-xs text-slate-400">Windows 10/11 con .NET 8 SDK instalado y tu impresora Epson USB encendida con driver oficial.</p>
+                    </div>
+
+                    <div className="bg-slate-950/70 border border-slate-800 p-4 rounded-xl">
+                      <span className="text-xs font-bold text-cyan-400 uppercase tracking-wider block mb-1">Paso 2</span>
+                      <h4 className="font-semibold text-white text-sm mb-1">Crear Proyecto C#</h4>
+                      <p className="text-xs text-slate-400">Crear consola con soporte de escritorio de Windows (`net8.0-windows`) y paquetes NuGet.</p>
+                    </div>
+
+                    <div className="bg-slate-950/70 border border-slate-800 p-4 rounded-xl">
+                      <span className="text-xs font-bold text-cyan-400 uppercase tracking-wider block mb-1">Paso 3</span>
+                      <h4 className="font-semibold text-white text-sm mb-1">Pegar Código Agente</h4>
+                      <p className="text-xs text-slate-400">Reemplazar `Program.cs` y configurar la URL de tu servidor backend de auditoría.</p>
+                    </div>
+
+                    <div className="bg-slate-950/70 border border-slate-800 p-4 rounded-xl">
+                      <span className="text-xs font-bold text-cyan-400 uppercase tracking-wider block mb-1">Paso 4</span>
+                      <h4 className="font-semibold text-white text-sm mb-1">Ejecutar o Servicio</h4>
+                      <p className="text-xs text-slate-400">Iniciar con `dotnet run` o registrarlo como Servicio nativo de Windows con `sc.exe`.</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Step-by-step Terminal Commands */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  {/* CLI Commands */}
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-bold text-white text-base flex items-center">
+                        <Terminal className="w-5 h-5 mr-2 text-cyan-400" />
+                        Comandos PowerShell / CMD en Windows
+                      </h3>
+                      <button
+                        onClick={() => copyToClipboard(`mkdir C:\\EpsonPrintAgent
+cd C:\\EpsonPrintAgent
+dotnet new console -f net8.0-windows
+dotnet add package System.Printing
+dotnet add package Newtonsoft.Json
+dotnet add package UglyToad.PdfPig
+dotnet run`, "cmd")}
+                        className="text-xs text-slate-400 hover:text-cyan-400 flex items-center space-x-1"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>{copiedSnippet === "cmd" ? "¡Copiado!" : "Copiar Comandos"}</span>
+                      </button>
+                    </div>
+
+                    <p className="text-xs text-slate-400">
+                      Abre una ventana de PowerShell o Terminal en Windows y ejecuta:
+                    </p>
+
+                    <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 font-mono text-xs text-slate-300 space-y-2">
+                      <p className="text-slate-500"># 1. Crear directorio del proyecto</p>
+                      <p className="text-cyan-300">mkdir C:\EpsonPrintAgent</p>
+                      <p className="text-cyan-300">cd C:\EpsonPrintAgent</p>
+                      <p className="text-slate-500 pt-2"># 2. Inicializar proyecto C# con soporte Windows Desktop</p>
+                      <p className="text-cyan-300">dotnet new console -f net8.0-windows</p>
+                      <p className="text-slate-500 pt-2"># 3. Instalar dependencias NuGet requeridas</p>
+                      <p className="text-cyan-300">dotnet add package System.Printing</p>
+                      <p className="text-cyan-300">dotnet add package Newtonsoft.Json</p>
+                      <p className="text-cyan-300">dotnet add package UglyToad.PdfPig</p>
+                      <p className="text-slate-500 pt-2"># 4. Iniciar el agente en tiempo real</p>
+                      <p className="text-emerald-400">dotnet run</p>
+                    </div>
+
+                    <div className="p-3 bg-slate-950 rounded-xl border border-slate-800 text-xs text-slate-400 space-y-1">
+                      <strong className="text-slate-200">¿Cómo iniciarlo como Servicio de Windows permanente?</strong>
+                      <p>Para que se ejecute solo al encender la PC sin abrir consola, usa:</p>
+                      <code className="block bg-slate-900 p-2 rounded text-cyan-300 font-mono mt-1">
+                        sc.exe create EpsonPrintGuard binPath= "C:\EpsonPrintAgent\bin\Release\net8.0-windows\EpsonPrintAgent.exe" start= auto
+                      </code>
+                    </div>
+                  </div>
+
+                  {/* Project File (EpsonPrintAgent.csproj) */}
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-bold text-white text-base flex items-center">
+                        <Code className="w-5 h-5 mr-2 text-emerald-400" />
+                        Archivo de Proyecto (`EpsonPrintAgent.csproj`)
+                      </h3>
+                      <button
+                        onClick={() => copyToClipboard(`<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="System.Printing" Version="8.0.0" />
+    <PackageReference Include="UglyToad.PdfPig" Version="0.1.9" />
+  </ItemGroup>
+
+</Project>`, "csproj")}
+                        className="text-xs text-slate-400 hover:text-emerald-400 flex items-center space-x-1"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>{copiedSnippet === "csproj" ? "¡Copiado!" : "Copiar .csproj"}</span>
+                      </button>
+                    </div>
+
+                    <p className="text-xs text-slate-400">
+                      Asegura la directiva <code className="text-cyan-300">&lt;TargetFramework&gt;net8.0-windows&lt;/TargetFramework&gt;</code> para permitir el acceso a las APIs nativas de impresión de Windows.
+                    </p>
+
+                    <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 font-mono text-xs text-slate-300 overflow-x-auto">
+                      <pre>{`<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="System.Printing" Version="8.0.0" />
+    <PackageReference Include="UglyToad.PdfPig" Version="0.1.9" />
+  </ItemGroup>
+
+</Project>`}</pre>
+                    </div>
+
+                    <div className="p-3 bg-emerald-500/10 rounded-xl border border-emerald-500/20 text-xs text-emerald-300">
+                      <strong>Compatibilidad Epson:</strong> Funciona con cualquier modelo USB de Epson (Epson EcoTank L3110, L3210, L3250, L5290, L4260, L6270, serie WorkForce y modelos matriciales LX/FX).
+                    </div>
+
+                    <div className="p-4 bg-slate-950 rounded-xl border border-slate-800 text-xs text-slate-300 space-y-2">
+                      <span className="font-bold text-cyan-400 block">💡 ¿Qué es el archivo .csproj en palabras simples?</span>
+                      <p>
+                        Piensa en el archivo <strong className="text-white">.csproj</strong> como la "receta" o "manual de instrucciones" de tu programa en C#. Le indica a Windows:
+                      </p>
+                      <ul className="list-disc list-inside space-y-1 text-slate-400 pl-1">
+                        <li>Qué versión de .NET usar (<code className="text-cyan-300">net8.0-windows</code>).</li>
+                        <li>Qué librerías descargar de internet (<code className="text-cyan-300">System.Printing</code> para la impresora Epson).</li>
+                      </ul>
+                      <p className="pt-1 text-slate-400">
+                        <strong>¿Cómo se usa?</strong> Solo descárgalo o guárdalo con el nombre <code className="text-white">EpsonPrintAgent.csproj</code> en la misma carpeta donde tengas <code className="text-white">Program.cs</code>. Puedes abrirlo o editarlo en cualquier momento con el <strong>Bloc de notas</strong> de Windows.
+                      </p>
+                    </div>
+                  </div>
+                </div>
               </div>
             )}
 
