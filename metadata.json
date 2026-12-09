@@ -1,0 +1,6 @@
+{
+  "name": "PrintGuard C# & Epson AI Audit Suite",
+  "description": "Sistema de arquitectura de software en C# para control de impresiones USB en Windows con autenticación de usuarios y auditoría IA mediante Google Gemini.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
