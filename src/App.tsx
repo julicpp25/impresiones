@@ -1150,36 +1150,99 @@ namespace EpsonPrintAgent
                       <button
                         onClick={() => {
                           const batScript = `@echo off
-echo ========================================================
-echo   INICIANDO INSTALACION DEL AGENTE EPSON PRINTGUARD
-echo ========================================================
+title Vigilante de Impresiones Epson USB
+color 0b
+echo ===================================================================
+echo   VIGILANTE DE IMPRESION EPSON USB - WINDOWS NATIVO (SIN COMPILAR)
+echo ===================================================================
+echo [INFO] Este script no requiere instalar .NET, ni C#, ni compilar.
+echo [INFO] Detectando usuario de Windows, impresora Epson y paginas...
 echo.
-dotnet --version >nul 2>&1
-if %errorlevel% neq 0 (
-    echo [ERROR] No se detecto el SDK de .NET 8. Por favor instala .NET 8 SDK desde https://dotnet.microsoft.com/download
-    pause
-    exit /b
-)
 
-echo [1/3] Restaurando paquetes NuGet (System.Printing, Newtonsoft.Json)...
-dotnet restore
-
-echo [2/3] Compilando agente en modo Release...
-dotnet build -c Release
-
-echo [3/3] Ejecutando agente en segundo plano...
-start "EpsonPrintAgent" bin\\Release\\net8.0-windows\\EpsonPrintAgent.exe
-echo [LISTO] Agente ejecutandose y monitoreando impresoras Epson USB.
-pause
-`;
-                          downloadFile("iniciar_agente.bat", batScript);
+powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+  "$server = 'http://localhost:3000/api/analyze-print'; " ^
+  "Write-Host '[VIGILANTE ACTIVO] Esperando trabajos en la impresora Epson...' -ForegroundColor Green; " ^
+  "while ($true) { " ^
+  "  Get-PrintJob -PrinterName '*Epson*' -ErrorAction SilentlyContinue | ForEach-Object { " ^
+  "    $job = $_; " ^
+  "    $user = if ($job.UserName) { $job.UserName } else { $env:USERNAME }; " ^
+  "    $doc = $job.DocumentName; " ^
+  "    $pages = if ($job.TotalPages -gt 0) { $job.TotalPages } else { 1 }; " ^
+  "    Write-Host ('[TRABAJO CAPTURADO] ' + $doc + ' (' + $pages + ' pag) por ' + $user) -ForegroundColor Yellow; " ^
+  "    $body = @{ windowsUser = $user; fileName = $doc; printerName = 'Epson EcoTank L5290'; fileContent = ('Documento impreso por ' + $user + ' con ' + $pages + ' paginas.') } | ConvertTo-Json; " ^
+  "    try { " ^
+  "      Invoke-RestMethod -Uri $server -Method Post -Body $body -ContentType 'application/json' | Out-Null; " ^
+  "      Write-Host '[OK] Auditado con Gemini y registrado en Base de Datos!' -ForegroundColor Green; " ^
+  "    } catch { " ^
+  "      Write-Host ('[AVISO] No se pudo conectar a ' + $server) -ForegroundColor Red; " ^
+  "    } " ^
+  "  }; " ^
+  "  Start-Sleep -Seconds 2; " ^
+  "}"
+pause`;
+                          downloadFile("VigilanteEpson.bat", batScript);
                         }}
-                        className="inline-flex items-center space-x-2 bg-cyan-600 hover:bg-cyan-500 text-white px-3 py-2 rounded-xl text-xs font-medium shadow-md shadow-cyan-500/20 transition-colors"
+                        className="inline-flex items-center space-x-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white px-3 py-2 rounded-xl text-xs font-semibold shadow-md shadow-emerald-500/20 transition-all border border-emerald-400/30"
                       >
-                        <Download className="w-4 h-4" />
-                        <span>Descargar Script .BAT</span>
+                        <Sparkles className="w-4 h-4 text-emerald-200" />
+                        <span>Descargar VigilanteEpson.bat (1 Clic - Sin Instalar Nada)</span>
                       </button>
                     </div>
+                  </div>
+
+                  {/* 1-Click Fast Method Banner */}
+                  <div className="mt-4 p-4 rounded-xl bg-gradient-to-r from-emerald-950/80 to-slate-900 border border-emerald-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center space-x-2">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                          Método Más Rápido y Simple
+                        </span>
+                        <h4 className="font-bold text-white text-sm">¿Sin conocimientos de C# ni .csproj? Usa el archivo .BAT de 1 Clic</h4>
+                      </div>
+                      <p className="text-xs text-slate-300">
+                        Solo descarga <strong className="text-emerald-300">VigilanteEpson.bat</strong> y haz doble clic sobre él en Windows. Windows 10/11 usa su PowerShell interno para capturar al usuario y las impresiones Epson sin que tengas que instalar ningún programa ni compilar nada.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => {
+                        const batScript = `@echo off
+title Vigilante de Impresiones Epson USB
+color 0b
+echo ===================================================================
+echo   VIGILANTE DE IMPRESION EPSON USB - WINDOWS NATIVO (SIN COMPILAR)
+echo ===================================================================
+echo [INFO] Este script no requiere instalar .NET, ni C#, ni compilar.
+echo [INFO] Detectando usuario de Windows, impresora Epson y paginas...
+echo.
+
+powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+  "$server = 'http://localhost:3000/api/analyze-print'; " ^
+  "Write-Host '[VIGILANTE ACTIVO] Esperando trabajos en la impresora Epson...' -ForegroundColor Green; " ^
+  "while ($true) { " ^
+  "  Get-PrintJob -PrinterName '*Epson*' -ErrorAction SilentlyContinue | ForEach-Object { " ^
+  "    $job = $_; " ^
+  "    $user = if ($job.UserName) { $job.UserName } else { $env:USERNAME }; " ^
+  "    $doc = $job.DocumentName; " ^
+  "    $pages = if ($job.TotalPages -gt 0) { $job.TotalPages } else { 1 }; " ^
+  "    Write-Host ('[TRABAJO CAPTURADO] ' + $doc + ' (' + $pages + ' pag) por ' + $user) -ForegroundColor Yellow; " ^
+  "    $body = @{ windowsUser = $user; fileName = $doc; printerName = 'Epson EcoTank L5290'; fileContent = ('Documento impreso por ' + $user + ' con ' + $pages + ' paginas.') } | ConvertTo-Json; " ^
+  "    try { " ^
+  "      Invoke-RestMethod -Uri $server -Method Post -Body $body -ContentType 'application/json' | Out-Null; " ^
+  "      Write-Host '[OK] Auditado con Gemini y registrado en Base de Datos!' -ForegroundColor Green; " ^
+  "    } catch { " ^
+  "      Write-Host ('[AVISO] No se pudo conectar a ' + $server) -ForegroundColor Red; " ^
+  "    } " ^
+  "  }; " ^
+  "  Start-Sleep -Seconds 2; " ^
+  "}"
+pause`;
+                        downloadFile("VigilanteEpson.bat", batScript);
+                      }}
+                      className="whitespace-nowrap bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-md shadow-emerald-500/20 transition-all flex items-center space-x-2"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>Descargar .BAT Listo</span>
+                    </button>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-6">
